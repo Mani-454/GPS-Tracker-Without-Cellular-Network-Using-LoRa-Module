@@ -1,0 +1,74 @@
+#include <SPI.h>
+#include <LoRa.h>
+#include <TinyGPS++.h>
+#include <SoftwareSerial.h>
+
+TinyGPSPlus gps;
+SoftwareSerial ss(4, 3); // RX, TX pins connected to GPS module
+
+int counter = 0; // Packet counter
+
+// Define LED pins
+#define RED_LED_PIN 7
+#define GREEN_LED_PIN 8
+
+void setup() {
+  Serial.begin(9600);
+  ss.begin(9600); // GPS module baud rate
+
+  Serial.println("LoRa GPS Sender");
+
+  if (!LoRa.begin(433E6)) {
+    Serial.println("Starting LoRa failed!");
+    while (1);
+  }
+
+  // Initialize LED pins
+  pinMode(RED_LED_PIN, OUTPUT);
+  pinMode(GREEN_LED_PIN, OUTPUT);
+}
+
+void loop() {
+  // Continuously read data from the GPS module
+  while (ss.available() > 0) {
+    gps.encode(ss.read());
+  }
+
+  // Create the packet to send
+  String packet = "Counter: " + String(counter);
+  
+  // Check if a valid GPS location is available
+  if (gps.location.isValid()) {
+    float latitude = gps.location.lat();
+    float longitude = gps.location.lng();
+    Serial.println(latitude);
+    Serial.println(longitude);
+    
+
+    // Turn on Green LED and turn off Red LED
+    digitalWrite(GREEN_LED_PIN, HIGH);
+    digitalWrite(RED_LED_PIN, LOW);
+
+    packet += ", Latitude: " + String(latitude) + ", Longitude: " + String(longitude);
+  } else {
+    // No valid GPS fix
+    Serial.println("Searching for GPS...");
+
+    // Turn on Red LED and turn off Green LED
+    digitalWrite(RED_LED_PIN, HIGH);
+    digitalWrite(GREEN_LED_PIN, LOW);
+
+    packet += ", Latitude: NA, Longitude: NA";
+  }
+
+  // Send packet over LoRa
+  LoRa.beginPacket();
+  LoRa.print(packet);
+  LoRa.endPacket();
+
+  Serial.println(packet);
+
+  counter++; // Increment the counter
+
+  delay(10000); // Transmit every 10 seconds
+}
